@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>lantitebros — LANTITE Practice Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/exam.css" />
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="header-inner">
+      <a href="#/" class="brand-logo" aria-label="lantitebros Home">
+        <svg class="brand-mark" width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="33" height="33" rx="8" fill="#1898b0" stroke="#4cc9e0" stroke-width="1.5" />
+          <path d="M11 10V24H21" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M18.5 16.5L21.5 19.5L27 12.5" stroke="#102a50" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="brand-wordmark"><strong>lantite</strong><span>bros</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#/" data-nav="home">Home</a>
+        <a href="#/setup/literacy" data-nav="literacy">Literacy</a>
+        <a href="#/setup/numeracy" data-nav="numeracy">Numeracy</a>
+        <a href="#/about" data-nav="about">About LANTITE</a>
+        <a href="#/results" data-nav="results">Previous Results</a>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <a href="#/manage" data-nav="manage" class="nav-manage">Question Bank</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app" class="app-main" tabindex="-1"></main>
+
+  <footer class="site-footer" id="site-footer">
+    <div class="footer-inner">
+      <p class="footer-brand"><strong>lantitebros</strong> — LANTITE Practice Simulator for Australian Initial Teacher Education students.</p>
+      <p class="footer-note">Practice simulator using authorised past papers and official ACER practice materials. Unofficial practice estimates are not official LANTITE results.</p>
+    </div>
+  </footer>
+
+  <div id="modal-root" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
