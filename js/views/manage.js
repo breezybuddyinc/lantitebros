@@ -1,5 +1,6 @@
 /** Question Bank Management & PDF Import interface. */
 import { api, escapeHtml } from "../api.js";
+import { renderRichText } from "../math_render.js";
 
 export async function renderManage(container) {
   let summary = null;
@@ -154,7 +155,7 @@ export async function renderManage(container) {
                   <span class="status-pill ${q.verification_status === "verified" ? "pill-correct" : "pill-unanswered"}">${escapeHtml(q.verification_status)}</span>
                 </div>
                 ${q.review_notes ? `<div class="alert alert-warn" style="padding:8px 12px; margin:6px 0;">${escapeHtml(q.review_notes)}</div>` : ""}
-                <p style="font-size:14px; white-space:pre-line; margin-bottom:10px;">${escapeHtml(q.question_text)}</p>
+                <p style="font-size:14px; white-space:pre-line; margin-bottom:10px;">${renderRichText(q.question_text)}</p>
                 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:13px;">
                   <label>Answer:
                     <input type="text" class="input-field" style="padding:5px 8px; width:140px;" data-ans-for="${escapeHtml(q.id)}" value="${escapeHtml(q.correct_answer_display || "")}" />

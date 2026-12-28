@@ -250,6 +250,89 @@ async function finalizeAttemptLocal(attemptId, reason = "completed") {
   return att;
 }
 
+function groupIsEligible(group, component, numeracyMode) {
+  if (component === "literacy") return true;
+  if (group.some((q) => q.calculator_allowed !== true && q.calculator_allowed !== false)) return false;
+  if (numeracyMode === "calculator_only") return group.every((q) => q.calculator_allowed === true);
+  if (numeracyMode === "non_calculator_only") return group.every((q) => q.calculator_allowed === false);
+  return true;
+}
+
+function buildEligibleGroups(questions, component, numeracyMode, sourceId) {
+  const filtered = questions.filter((q) => {
+    if (q.component !== component || q.verification_status !== "verified") return false;
+    if (sourceId && q.source_id !== sourceId) return false;
+    return true;
+  });
+  const groupMap = new Map();
+  const groupOrder = [];
+  for (const q of filtered) {
+    const key = q.passage_id ? `p:${q.passage_id}` : `q:${q.id}`;
+    if (!groupMap.has(key)) {
+      groupMap.set(key, []);
+      groupOrder.push(key);
+    }
+    groupMap.get(key).push(q);
+  }
+  const eligible = [];
+  for (const key of groupOrder) {
+    const g = groupMap.get(key);
+    g.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+    if (groupIsEligible(g, component, numeracyMode)) eligible.push(g);
+  }
+  return eligible;
+}
+
+function subsetSumGroups(groups, target) {
+  const totalQ = groups.reduce((acc, g) => acc + g.length, 0);
+  const maxSum = Math.min(65, totalQ);
+  const dp = new Map();
+  dp.set(0, null);
+  for (let gi = 0; gi < groups.length; gi++) {
+    const sz = groups[gi].length;
+    if (sz > maxSum) continue;
+    const sums = Array.from(dp.keys()).sort((a, b) => b - a);
+    for (const s of sums) {
+      const ns = s + sz;
+      if (ns <= maxSum && !dp.has(ns)) {
+        dp.set(ns, [s, gi]);
+      }
+    }
+  }
+  const reachable = Array.from(dp.keys()).filter((k) => k > 0).sort((a, b) => a - b);
+  if (!dp.has(target)) return { chosen: null, reachable };
+  const chosen = [];
+  let cur = target;
+  while (cur > 0) {
+    const [prevS, gi] = dp.get(cur);
+    chosen.push(gi);
+    cur = prevS;
+  }
+  chosen.reverse();
+  return { chosen, reachable };
+}
+
+function nearestCounts(reachable, target) {
+  const below = reachable.filter((x) => x < target);
+  const above = reachable.filter((x) => x > target);
+  const out = [];
+  if (below.length) out.push(below[below.length - 1]);
+  if (above.length) out.push(above[0]);
+  return out;
+}
+
+function computeModeAvailability(questions, component, mode) {
+  const groups = buildEligibleGroups(questions, component, mode, null);
+  const total = groups.reduce((acc, g) => acc + g.length, 0);
+  const { reachable } = subsetSumGroups(groups, Math.min(65, total));
+  return {
+    total_eligible_questions: total,
+    group_count: groups.length,
+    max_count: Math.min(65, total),
+    reachable_counts: reachable,
+  };
+}
+
 export const api = {
   async getBankSummary() {
     const bank = await getMergedBank();
@@ -276,7 +359,12 @@ export const api = {
         num_verified: qs.filter((q) => q.component === "numeracy" && q.verification_status === "verified").length,
       };
     });
-    return { counts, sources };
+    const numeracy_modes = {
+      calculator_only: computeModeAvailability(bank.questions, "numeracy", "calculator_only"),
+      non_calculator_only: computeModeAvailability(bank.questions, "numeracy", "non_calculator_only"),
+      both: computeModeAvailability(bank.questions, "numeracy", "both"),
+    };
+    return { counts, sources, numeracy_modes };
   },
 
   async listAttempts() {
@@ -285,31 +373,36 @@ export const api = {
     return { attempts };
   },
 
-  async createAttempt({ component, question_count, source_id = null, prefer_unattempted = false }) {
+  async createAttempt({ component, question_count, source_id = null, prefer_unattempted = false, numeracy_mode = "both" }) {
     const n = Number(question_count);
     if (!Number.isInteger(n) || n < 1 || n > 65) {
       throw new Error("Please choose a whole number of questions between 1 and 65.");
     }
+    const modeKey = component === "numeracy" ? numeracy_mode || "both" : "both";
     const bank = await getMergedBank();
-    let pool = bank.questions.filter((q) => {
-      if (q.component !== component || q.verification_status !== "verified") return false;
-      if (component === "numeracy" && q.calculator_allowed !== true && q.calculator_allowed !== false) return false;
-      if (source_id && q.source_id !== source_id) return false;
-      return true;
-    });
+    let groups = buildEligibleGroups(bank.questions, component, modeKey, source_id);
+    const totalAvail = groups.reduce((acc, g) => acc + g.length, 0);
 
     const compLabel = component === "literacy" ? "Literacy" : "Numeracy";
-    if (pool.length === 0) {
-      throw new Error(`No verified ${compLabel} questions are currently available.`);
+    const modeDesc =
+      component === "literacy"
+        ? compLabel
+        : modeKey === "calculator_only"
+          ? "calculator-only Numeracy"
+          : modeKey === "non_calculator_only"
+            ? "non-calculator Numeracy"
+            : "Numeracy";
+
+    if (totalAvail === 0) {
+      throw new Error(`No verified ${modeDesc} questions are currently available.`);
     }
-    if (n > pool.length) {
-      throw new Error(`Only ${pool.length} verified ${compLabel} questions are currently available. Choose up to ${pool.length} questions.`);
+    if (n > totalAvail) {
+      throw new Error(`Only ${totalAvail} verified ${modeDesc} questions are currently available. Choose up to ${totalAvail} questions.`);
     }
 
-    let selectedRows = [];
+    let orderedGroups;
     if (source_id) {
-      pool.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-      selectedRows = pool.slice(0, n);
+      orderedGroups = groups;
     } else {
       const attemptedSet = new Set();
       if (prefer_unattempted) {
@@ -319,47 +412,40 @@ export const api = {
           }
         }
       }
-      const groupMap = new Map();
-      for (const q of pool) {
-        const key = q.passage_id ? `p:${q.passage_id}` : `q:${q.id}`;
-        if (!groupMap.has(key)) groupMap.set(key, []);
-        groupMap.get(key).push(q);
-      }
-      let groups = Array.from(groupMap.values());
-      groups.forEach((g) => g.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
-
       if (prefer_unattempted) {
         const unatt = shuffleInPlace(groups.filter((g) => g.some((q) => !attemptedSet.has(q.id))));
         const att = shuffleInPlace(groups.filter((g) => g.every((q) => attemptedSet.has(q.id))));
-        groups = [...unatt, ...att];
+        orderedGroups = [...unatt, ...att];
       } else {
-        shuffleInPlace(groups);
+        orderedGroups = shuffleInPlace([...groups]);
       }
 
-      let remaining = n;
-      const leftovers = [];
-      for (const g of groups) {
-        if (g.length <= remaining) {
-          selectedRows.push(...g);
-          remaining -= g.length;
-          if (remaining === 0) break;
-        } else {
-          leftovers.push(g);
+      if (component === "numeracy" && modeKey === "both") {
+        const calcG = orderedGroups.filter((g) => g.every((q) => q.calculator_allowed === true));
+        const nonCalcG = orderedGroups.filter((g) => g.every((q) => q.calculator_allowed === false));
+        const mixedG = orderedGroups.filter((g) => !calcG.includes(g) && !nonCalcG.includes(g));
+        const interleaved = [];
+        let ci = 0, ni = 0, mi = 0;
+        while (ci < calcG.length || ni < nonCalcG.length || mi < mixedG.length) {
+          for (let k = 0; k < 3 && ci < calcG.length; k++) interleaved.push(calcG[ci++]);
+          if (ni < nonCalcG.length) interleaved.push(nonCalcG[ni++]);
+          if (mi < mixedG.length) interleaved.push(mixedG[mi++]);
         }
+        orderedGroups = interleaved;
       }
-      if (remaining > 0) {
-        leftovers.sort((a, b) => a.length - b.length);
-        for (const g of leftovers) {
-          selectedRows.push(...g.slice(0, remaining));
-          remaining = n - selectedRows.length;
-          if (remaining <= 0) break;
-        }
-      }
-      if (component === "numeracy") {
-        const cYes = selectedRows.filter((q) => q.calculator_allowed === true);
-        const cNo = selectedRows.filter((q) => q.calculator_allowed === false);
-        selectedRows = [...cYes, ...cNo];
-      }
+    }
+
+    const { chosen, reachable } = subsetSumGroups(orderedGroups, n);
+    if (!chosen) {
+      const near = nearestCounts(reachable, n);
+      throw new Error(
+        `A ${n}-question test is unavailable because the remaining questions belong to larger shared groups. Nearest available counts: ${near.join(", ")}.`
+      );
+    }
+
+    const selectedRows = [];
+    for (const gi of source_id ? [...chosen].sort((a, b) => a - b) : chosen) {
+      selectedRows.push(...orderedGroups[gi]);
     }
 
     const durationSeconds = calculateDurationSeconds(selectedRows.length);
@@ -369,6 +455,7 @@ export const api = {
       id,
       component,
       mode: selectedRows.length === 65 ? "full" : source_id ? "paper" : "custom",
+      numeracy_mode: modeKey,
       source_id,
       question_ids: selectedRows.map((q) => q.id),
       question_count: selectedRows.length,
@@ -411,17 +498,39 @@ export const api = {
           component: q.component,
           source_name: srcMap.get(q.source_id) || "",
           original_question_number: q.original_question_number,
+          group_id: q.passage_id || null,
           question_type: q.question_type,
           question_text: q.question_text,
           question_html: q.question_html,
           options: q.options || [],
           input_config: q.input_config || {},
           images: q.images || [],
-          calculator_allowed: q.component === "numeracy" && q.calculator_allowed === true,
+          calculator_allowed:
+            q.component === "numeracy" && att.numeracy_mode !== "non_calculator_only" && q.calculator_allowed === true,
           passage: q.passage_id ? bank.passages[q.passage_id] || null : null,
         };
       })
       .filter(Boolean);
+
+    let idx = 0;
+    while (idx < orderedQuestions.length) {
+      const gid = orderedQuestions[idx].group_id;
+      if (gid) {
+        let j = idx;
+        while (j + 1 < orderedQuestions.length && orderedQuestions[j + 1].group_id === gid) j++;
+        const size = j - idx + 1;
+        if (size >= 2) {
+          const rng = { start: orderedQuestions[idx].index, end: orderedQuestions[j].index, size };
+          for (let k = idx; k <= j; k++) {
+            orderedQuestions[k].group_range = rng;
+            orderedQuestions[k].position_in_group = k - idx + 1;
+          }
+        }
+        idx = j + 1;
+      } else {
+        idx++;
+      }
+    }
 
     return {
       attempt: { ...att, server_now: nowSec },

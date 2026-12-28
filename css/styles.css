@@ -381,6 +381,88 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   cursor: not-allowed;
 }
 
+/* Numeracy practice mode cards */
+.mode-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0 24px;
+}
+
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 15px 16px;
+  background: #ffffff;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: var(--font-ui);
+}
+
+.mode-card:hover {
+  border-color: var(--accent);
+  background: var(--bg-subtle);
+}
+
+.mode-card.selected {
+  border-color: var(--navy);
+  background: var(--accent-soft);
+}
+
+.mode-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 4px;
+}
+
+.mode-card-desc {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+
+.mode-card-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal);
+  margin-top: auto;
+}
+
+/* KaTeX math containers */
+.math-inline-wrap {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.math-display-wrap {
+  margin: 10px 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.katex {
+  font-size: 1.08em;
+}
+
+.group-info-banner {
+  background: var(--accent-soft);
+  border: 1px solid #b8e2ec;
+  border-left: 4px solid var(--accent);
+  border-radius: 4px;
+  padding: 9px 13px;
+  margin-bottom: 14px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
 .custom-count-row {
   display: flex;
   align-items: center;
@@ -822,7 +904,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .setup-summary,
   .results-grid,
   .review-answers-row,
-  .form-grid-2 {
+  .form-grid-2,
+  .mode-cards-grid {
     grid-template-columns: 1fr;
   }
 

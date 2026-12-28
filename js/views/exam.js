@@ -8,6 +8,7 @@
  * - Timer counts down from authoritative deadline, survives page refresh, never pauses, and auto-submits at 00:00.
  */
 import { api, escapeHtml, formatTimerClock } from "../api.js";
+import { renderMathInHtml, renderRichText } from "../math_render.js";
 import { AcerCalculator } from "./calculator.js";
 
 function isQuestionAnswered(q, resp) {
@@ -155,7 +156,7 @@ export async function renderExam(container, attemptId, navigate) {
                   aria-checked="${sel ? "true" : "false"}"
                   data-mcq="${escapeHtml(opt.label)}">
                   <span class="mcq-letter">${escapeHtml(opt.label)}</span>
-                  <span>${escapeHtml(opt.text)}</span>
+                  <span>${renderRichText(opt.text)}</span>
                 </button>
               `;
             })
@@ -182,7 +183,7 @@ export async function renderExam(container, attemptId, navigate) {
                 const chosen = curArr[rIdx] || "";
                 return `
                   <tr>
-                    <td>${escapeHtml(row.statement)}</td>
+                    <td>${renderRichText(row.statement)}</td>
                     ${row.choices
                       .map((c) => {
                         const sel = chosen === c.value;
@@ -266,7 +267,10 @@ export async function renderExam(container, attemptId, navigate) {
       q.passage &&
         ((q.passage.body_text && q.passage.body_text.trim()) || (q.passage.images && q.passage.images.length > 0))
     );
-    const calcAllowed = attempt.component === "numeracy" && q.calculator_allowed === true;
+    const calcAllowed =
+      attempt.component === "numeracy" &&
+      attempt.numeracy_mode !== "non_calculator_only" &&
+      q.calculator_allowed === true;
     const remSec = getRemainingSeconds();
 
     // Ensure calculator cannot remain open on non-calc questions
@@ -316,6 +320,11 @@ export async function renderExam(container, attemptId, navigate) {
               ? `
                 <aside class="exam-left-pane" aria-label="Reading passage or stimulus">
                   <div class="exam-left-scroll">
+                    ${
+                      q.group_range && q.group_range.size >= 2
+                        ? `<div class="group-info-banner">Use the following information for Questions ${q.group_range.start}&ndash;${q.group_range.end}.</div>`
+                        : ""
+                    }
                     <h2 class="stimulus-title">${escapeHtml(q.passage.title)}</h2>
                     ${
                       q.passage.images && q.passage.images.length
@@ -329,7 +338,7 @@ export async function renderExam(container, attemptId, navigate) {
                     }
                     ${
                       q.passage.body_html && (!q.passage.images || q.passage.images.length === 0 || attempt.component === "literacy")
-                        ? `<div class="stimulus-body">${q.passage.body_html}</div>`
+                        ? `<div class="stimulus-body">${renderMathInHtml(q.passage.body_html)}</div>`
                         : ""
                     }
                   </div>
@@ -348,7 +357,7 @@ export async function renderExam(container, attemptId, navigate) {
                 </button>
               </div>
 
-              <div class="exam-q-text">${escapeHtml(q.question_text)}</div>
+              <div class="exam-q-text">${renderRichText(q.question_text)}</div>
 
               ${
                 q.images && q.images.length

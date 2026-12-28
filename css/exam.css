@@ -281,9 +281,10 @@
 
 .mcq-option {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   padding: 13px 16px;
+  min-height: 50px;
   background: #ffffff;
   border: 1px solid #cccccc;
   border-radius: 5px;
@@ -291,8 +292,10 @@
   text-align: left;
   font-family: var(--font-exam);
   font-size: 15px;
+  line-height: 1.5;
   color: #1a1a1a;
   width: 100%;
+  overflow-x: auto;
 }
 
 .mcq-option:hover {

@@ -1,5 +1,6 @@
 /** Read-only Answer Review page with All / Correct / Incorrect / Unanswered filters. */
 import { api, escapeHtml } from "../api.js";
+import { renderMathInHtml, renderRichText } from "../math_render.js";
 
 function formatUserAnswer(item) {
   const ans = item.user_answer;
@@ -112,7 +113,7 @@ export async function renderReview(container, attemptId) {
                                 }
                                 ${
                                   item.passage.body_html
-                                    ? `<div class="stimulus-body" style="font-size:14px;">${item.passage.body_html}</div>`
+                                    ? `<div class="stimulus-body" style="font-size:14px;">${renderMathInHtml(item.passage.body_html)}</div>`
                                     : ""
                                 }
                               </div>
@@ -121,7 +122,7 @@ export async function renderReview(container, attemptId) {
                           : ""
                       }
 
-                      <div style="white-space:pre-line; margin-bottom:12px;">${escapeHtml(item.question_text)}</div>
+                      <div style="white-space:pre-line; margin-bottom:12px;">${renderRichText(item.question_text)}</div>
 
                       ${
                         item.question_type === "mcq" && item.options && item.options.length
@@ -131,10 +132,10 @@ export async function renderReview(container, attemptId) {
                                 .map((opt) => {
                                   const isCorr = String(item.correct_answer || "").toUpperCase() === opt.label;
                                   const isUser = String(item.user_answer || "").toUpperCase() === opt.label;
-                                  let style = "padding:6px 10px; border:1px solid #e2e5e9; border-radius:4px; margin-bottom:5px;";
+                                  let style = "padding:8px 10px; border:1px solid #e2e5e9; border-radius:4px; margin-bottom:5px;";
                                   if (isCorr) style += " background:#dcfce7; border-color:#86efac;";
                                   else if (isUser && !isCorr) style += " background:#fee2e2; border-color:#fca5a5;";
-                                  return `<li style="${style}"><strong>${escapeHtml(opt.label)}.</strong> ${escapeHtml(opt.text)}</li>`;
+                                  return `<li style="${style}"><strong>${escapeHtml(opt.label)}.</strong> ${renderRichText(opt.text)}</li>`;
                                 })
                                 .join("")}
                             </ul>
@@ -146,7 +147,7 @@ export async function renderReview(container, attemptId) {
                         item.question_type === "matrix" && item.options && item.options.length
                           ? `
                             <ul style="padding-left:18px; margin:0 0 12px; font-size:14px;">
-                              ${item.options.map((r) => `<li>${escapeHtml(r.statement)}</li>`).join("")}
+                              ${item.options.map((r) => `<li>${renderRichText(r.statement)}</li>`).join("")}
                             </ul>
                           `
                           : ""
@@ -154,13 +155,13 @@ export async function renderReview(container, attemptId) {
 
                       <div class="review-answers-row">
                         <div><strong>Your answer:</strong> ${escapeHtml(formatUserAnswer(item))}</div>
-                        <div><strong>Correct answer:</strong> ${escapeHtml(item.correct_answer_display || "Not supplied")}</div>
+                        <div><strong>Correct answer:</strong> ${renderRichText(item.correct_answer_display || "Not supplied")}</div>
                       </div>
 
                       <div class="review-explanation">
                         <strong>Explanation:</strong>
                         <p style="margin:6px 0 0; white-space:pre-line;">
-                          ${item.explanation ? escapeHtml(item.explanation) : "<strong>No worked solution supplied.</strong>"}
+                          ${item.explanation ? renderRichText(item.explanation) : "<strong>No worked solution supplied.</strong>"}
                         </p>
                       </div>
 
