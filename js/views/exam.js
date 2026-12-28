@@ -56,10 +56,31 @@ export async function renderExam(container, attemptId, navigate) {
   const deadlineMs = attempt.deadline * 1000;
   const totalDurationSec = attempt.duration_seconds;
 
-  let currentIdx = 0;
+  const idxStorageKey = `lantitebros_idx_${attempt.id}`;
+  let savedIdx = 0;
+  try {
+    const rawIdx = Number(sessionStorage.getItem(idxStorageKey));
+    if (Number.isInteger(rawIdx) && rawIdx >= 0 && rawIdx < questions.length) savedIdx = rawIdx;
+  } catch (_) {}
+
+  let currentIdx = savedIdx;
   let navigatorOpen = false;
   let submitting = false;
   let timerId = null;
+
+  // Preload all shared stimulus images in the background so navigating groups feels instant
+  const preloaded = new Set();
+  for (const qItem of questions) {
+    if (qItem.passage && Array.isArray(qItem.passage.images)) {
+      for (const u of qItem.passage.images) {
+        if (!preloaded.has(u)) {
+          preloaded.add(u);
+          const img = new Image();
+          img.src = u;
+        }
+      }
+    }
+  }
 
   const calculator = new AcerCalculator(() => {
     const btn = container.querySelector("#exam-calc-toggle");
@@ -136,8 +157,23 @@ export async function renderExam(container, attemptId, navigate) {
     // Always close calculator when moving between questions (strict ACER & non-calc rule)
     calculator.close();
     navigatorOpen = false;
+    const prevQ = questions[currentIdx];
+    const nextQ = questions[nextIdx];
+    const sameGroup = Boolean(prevQ && nextQ && prevQ.group_id && prevQ.group_id === nextQ.group_id);
+    const leftScrollEl = sameGroup ? container.querySelector(".exam-left-scroll") : null;
+    const savedLeftScrollTop = leftScrollEl ? leftScrollEl.scrollTop : 0;
+
     currentIdx = nextIdx;
+    try {
+      sessionStorage.setItem(idxStorageKey, String(currentIdx));
+    } catch (_) {}
     renderScreen();
+
+    // Preserve left stimulus scroll position cleanly when moving within the same shared group
+    if (sameGroup && savedLeftScrollTop > 0) {
+      const newLeftScrollEl = container.querySelector(".exam-left-scroll");
+      if (newLeftScrollEl) newLeftScrollEl.scrollTop = savedLeftScrollTop;
+    }
   }
 
   function renderAnswerControls(q, resp) {

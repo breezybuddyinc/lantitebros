@@ -625,6 +625,45 @@ export const api = {
     return { attempt, items };
   },
 
+  async listManageGroups(params = {}) {
+    const bank = await getMergedBank();
+    const srcMap = new Map(bank.sources.map((s) => [s.id, s]));
+    const byPassage = new Map();
+    for (const q of bank.questions) {
+      if (!q.passage_id) continue;
+      if (params.component && q.component !== params.component) continue;
+      if (!byPassage.has(q.passage_id)) byPassage.set(q.passage_id, []);
+      byPassage.get(q.passage_id).push(q);
+    }
+    const groups = [];
+    for (const [pid, qs] of byPassage.entries()) {
+      if (qs.length < 2) continue;
+      qs.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+      const p = bank.passages[pid];
+      if (!p) continue;
+      const src = srcMap.get(qs[0].source_id) || {};
+      const allVerified = qs.every((q) => q.verification_status === "verified");
+      groups.push({
+        id: pid,
+        source_id: qs[0].source_id,
+        source_name: src.source_name || "",
+        component: qs[0].component,
+        title: p.title,
+        page_numbers: p.page_numbers || "",
+        images: p.images || [],
+        body_preview: (p.body_text || "").slice(0, 360),
+        question_count: qs.length,
+        original_range: `${qs[0].original_question_number}–${qs[qs.length - 1].original_question_number}`,
+        verification_status: allVerified ? "verified" : "needs-review",
+        questions: qs.map((q) => ({
+          ...q,
+          calculator_allowed: q.calculator_allowed === true ? 1 : q.calculator_allowed === false ? 0 : null,
+        })),
+      });
+    }
+    return { groups };
+  },
+
   async listManageQuestions(params = {}) {
     const bank = await getMergedBank();
     const solutions = await getMergedSolutions();
