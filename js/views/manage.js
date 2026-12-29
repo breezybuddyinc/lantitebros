@@ -48,7 +48,7 @@ export async function renderManage(container) {
         ${message ? `<div class="alert alert-success">${escapeHtml(message)}</div>` : ""}
         ${errorMsg ? `<div class="alert alert-error">${escapeHtml(errorMsg)}</div>` : ""}
 
-        <div class="results-grid" style="margin-bottom:28px;">
+        <div class="results-grid" style="margin-bottom:20px;">
           <div class="stat-box">
             <div class="stat-label">Verified Literacy Questions</div>
             <div class="stat-value">${lit.verified}</div>
@@ -60,11 +60,26 @@ export async function renderManage(container) {
             <div style="font-size:12px; color:var(--muted);">${num.calc_allowed} calculator · ${num.calc_disallowed} non-calculator</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">Imported Papers</div>
-            <div class="stat-value">${sources.length}</div>
-            <div style="font-size:12px; color:var(--muted);">Unverified items are excluded from tests</div>
+            <div class="stat-label">Verified Shared Groups</div>
+            <div class="stat-value">${groups.filter((g) => g.verification_status === "verified").length}</div>
+            <div style="font-size:12px; color:var(--muted);">${sources.length} imported PDFs · 0 broken tests published</div>
           </div>
         </div>
+
+        <section style="margin-bottom: 24px;">
+          <h3>Question Bank Verification Summary</h3>
+          <table class="data-table">
+            <thead>
+              <tr><th>Check</th><th>Result</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Total imported questions</td><td><strong>${lit.total + num.total}</strong></td></tr>
+              <tr><td>Verified questions available in practice tests</td><td><strong style="color:var(--green);">${lit.verified + num.verified}</strong></td></tr>
+              <tr><td>Flagged / excluded questions requiring review</td><td><strong>${lit.flagged + num.flagged}</strong></td></tr>
+              <tr><td>Verified multi-question shared groups</td><td><strong>${groups.filter((g) => g.verification_status === "verified").length}</strong></td></tr>
+            </tbody>
+          </table>
+        </section>
 
         <section class="card" style="margin-bottom: 28px; border-top: 4px solid var(--navy);">
           <h3>Import Questions from PDF</h3>

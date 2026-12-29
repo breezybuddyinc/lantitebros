@@ -4,6 +4,7 @@ import { renderDashboard } from "./views/dashboard.js";
 import { renderExam } from "./views/exam.js";
 import { renderHistory } from "./views/history.js";
 import { renderManage } from "./views/manage.js";
+import { renderResources } from "./views/resources.js";
 import { renderResults } from "./views/results.js";
 import { renderReview } from "./views/review.js";
 import { renderSetup } from "./views/setup.js";
@@ -66,6 +67,9 @@ async function handleRoute() {
   } else if (parts[0] === "manage") {
     updateActiveNav("manage");
     await renderManage(appEl);
+  } else if (parts[0] === "resources") {
+    updateActiveNav("resources");
+    renderResources(appEl);
   } else {
     updateActiveNav("home");
     await renderDashboard(appEl);

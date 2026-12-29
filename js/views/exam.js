@@ -367,9 +367,9 @@ export async function renderExam(container, attemptId, navigate) {
                         ? q.passage.images
                             .map(
                               (url) =>
-                                `<img src="${escapeHtml(url)}" alt="Stimulus diagram or table for ${escapeHtml(q.passage.title)}" class="stimulus-image" />`
+                                `<img src="${escapeHtml(url)}" alt="Stimulus diagram or table for ${escapeHtml(q.passage.title)}" class="stimulus-image" data-zoom-src="${escapeHtml(url)}" />`
                             )
-                            .join("")
+                            .join("") + `<div class="stimulus-zoom-hint">Click or tap image to enlarge</div>`
                         : ""
                     }
                     ${
@@ -398,8 +398,8 @@ export async function renderExam(container, attemptId, navigate) {
               ${
                 q.images && q.images.length
                   ? q.images
-                      .map((url) => `<img src="${escapeHtml(url)}" alt="Question diagram" class="stimulus-image" />`)
-                      .join("")
+                      .map((url) => `<img src="${escapeHtml(url)}" alt="Question diagram" class="stimulus-image" data-zoom-src="${escapeHtml(url)}" />`)
+                      .join("") + `<div class="stimulus-zoom-hint">Click or tap image to enlarge</div>`
                   : ""
               }
 
@@ -465,6 +465,30 @@ export async function renderExam(container, attemptId, navigate) {
   }
 
   function wireExamEvents(q, calcAllowed) {
+    // Image click-to-zoom lightbox (preserves timer and answers)
+    container.querySelectorAll("[data-zoom-src]").forEach((imgEl) => {
+      imgEl.addEventListener("click", () => {
+        const modalRoot = document.getElementById("modal-root");
+        const src = imgEl.dataset.zoomSrc;
+        modalRoot.innerHTML = `
+          <div class="zoom-lightbox" role="dialog" aria-modal="true" aria-label="Enlarged diagram view">
+            <div class="zoom-lightbox-bar">
+              <span>Enlarged stimulus view</span>
+              <button type="button" class="btn btn-primary btn-sm" id="zoom-close-btn">Close</button>
+            </div>
+            <div class="zoom-lightbox-scroll">
+              <img src="${escapeHtml(src)}" alt="Enlarged stimulus" />
+            </div>
+          </div>
+        `;
+        const closeZoom = () => { modalRoot.innerHTML = ""; };
+        modalRoot.querySelector("#zoom-close-btn").addEventListener("click", closeZoom);
+        modalRoot.querySelector(".zoom-lightbox").addEventListener("click", (e) => {
+          if (e.target.classList.contains("zoom-lightbox")) closeZoom();
+        });
+      });
+    });
+
     // Calculator toggle (ONLY exists in DOM when calcAllowed === true)
     const calcBtn = container.querySelector("#exam-calc-toggle");
     if (calcBtn && calcAllowed) {
