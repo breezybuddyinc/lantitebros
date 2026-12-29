@@ -832,3 +832,37 @@
     padding: 10px 14px;
   }
 }
+
+@media (max-width: 520px) {
+  .exam-header {
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  .exam-brand {
+    font-size: 15px;
+    gap: 6px;
+  }
+
+  .exam-controls-right {
+    gap: 6px;
+  }
+
+  .exam-calc-btn,
+  .exam-nav-btn {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  .exam-timer-box {
+    margin-left: 2px;
+  }
+
+  .exam-timer-label {
+    font-size: 8px;
+  }
+
+  .exam-timer-value {
+    font-size: 15px;
+  }
+}
