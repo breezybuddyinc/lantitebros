@@ -1,5 +1,5 @@
 /** Read-only Answer Review page with All / Correct / Incorrect / Unanswered filters. */
-import { api, escapeHtml } from "../api.js";
+import { api, escapeHtml, getComponentDisplayName } from "../api.js";
 import { renderMathInHtml, renderRichText } from "../math_render.js";
 
 function formatUserAnswer(item) {
@@ -49,7 +49,7 @@ export async function renderReview(container, attemptId) {
           <div>
             <h1>Answer Review</h1>
             <p class="page-subtitle" style="margin-bottom:0;">
-              ${att.component === "literacy" ? "Literacy" : "Numeracy"} — Score: ${att.correct_count}/${att.question_count} (${att.percentage}%)
+              ${escapeHtml(getComponentDisplayName(att.component))} — Score: ${att.correct_count}/${att.question_count} (${att.percentage}%)
             </p>
           </div>
           <div style="display:flex; gap:10px;">

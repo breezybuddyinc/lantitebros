@@ -153,6 +153,14 @@ function estimatePracticeBand(component, correctCount, totalQuestions) {
     };
   }
   const pct = (correctCount / totalQuestions) * 100;
+  if (String(component || "").startsWith("naplan_")) {
+    return {
+      supported: false,
+      is_unofficial: true,
+      label: `Unofficial NAPLAN Year 9 practice score (${pct.toFixed(1)}%)`,
+      note: `You scored ${correctCount} out of ${totalQuestions} (${pct.toFixed(1)}%). This is an unofficial practice indicator for LANTITE preparation — official NAPLAN bands and LANTITE results use scaled scores.`,
+    };
+  }
   if (totalQuestions === 65) {
     const isLit = component === "literacy";
     const aroundMin = isLit ? 37 : 38;
@@ -251,17 +259,25 @@ async function finalizeAttemptLocal(attemptId, reason = "completed") {
 }
 
 function groupIsEligible(group, component, numeracyMode) {
-  if (component === "literacy") return true;
+  if (component !== "numeracy" && component !== "naplan_numeracy") return true;
   if (group.some((q) => q.calculator_allowed !== true && q.calculator_allowed !== false)) return false;
   if (numeracyMode === "calculator_only") return group.every((q) => q.calculator_allowed === true);
   if (numeracyMode === "non_calculator_only") return group.every((q) => q.calculator_allowed === false);
   return true;
 }
 
-function buildEligibleGroups(questions, component, numeracyMode, sourceId) {
+function maxCountForComponent(component) {
+  if (component === "naplan_language") return 58;
+  if (component === "naplan_reading") return 50;
+  if (component === "naplan_numeracy") return 64;
+  return 65;
+}
+
+function buildEligibleGroups(questions, component, numeracyMode, sourceId, paperYear = null) {
   const filtered = questions.filter((q) => {
     if (q.component !== component || q.verification_status !== "verified") return false;
     if (sourceId && q.source_id !== sourceId) return false;
+    if (paperYear && Number(q.paper_year) !== Number(paperYear)) return false;
     return true;
   });
   const groupMap = new Map();
@@ -322,13 +338,14 @@ function nearestCounts(reachable, target) {
 }
 
 function computeModeAvailability(questions, component, mode) {
-  const groups = buildEligibleGroups(questions, component, mode, null);
+  const groups = buildEligibleGroups(questions, component, mode, null, null);
   const total = groups.reduce((acc, g) => acc + g.length, 0);
-  const { reachable } = subsetSumGroups(groups, Math.min(65, total));
+  const cap = Math.min(maxCountForComponent(component), total);
+  const { reachable } = subsetSumGroups(groups, cap);
   return {
     total_eligible_questions: total,
     group_count: groups.length,
-    max_count: Math.min(65, total),
+    max_count: cap,
     reachable_counts: reachable,
   };
 }
@@ -337,7 +354,7 @@ export const api = {
   async getBankSummary() {
     const bank = await getMergedBank();
     const counts = {};
-    for (const comp of ["literacy", "numeracy"]) {
+    for (const comp of ["literacy", "numeracy", "naplan_numeracy", "naplan_reading", "naplan_language"]) {
       const qs = bank.questions.filter((q) => q.component === comp);
       const verified = qs.filter((q) => q.verification_status === "verified");
       counts[comp] = {
@@ -364,7 +381,12 @@ export const api = {
       non_calculator_only: computeModeAvailability(bank.questions, "numeracy", "non_calculator_only"),
       both: computeModeAvailability(bank.questions, "numeracy", "both"),
     };
-    return { counts, sources, numeracy_modes };
+    const naplan_numeracy_modes = {
+      calculator_only: computeModeAvailability(bank.questions, "naplan_numeracy", "calculator_only"),
+      non_calculator_only: computeModeAvailability(bank.questions, "naplan_numeracy", "non_calculator_only"),
+      both: computeModeAvailability(bank.questions, "naplan_numeracy", "both"),
+    };
+    return { counts, sources, numeracy_modes, naplan_numeracy_modes };
   },
 
   async listAttempts() {
@@ -373,35 +395,27 @@ export const api = {
     return { attempts };
   },
 
-  async createAttempt({ component, question_count, source_id = null, prefer_unattempted = false, numeracy_mode = "both" }) {
+  async createAttempt({ component, question_count, source_id = null, prefer_unattempted = false, numeracy_mode = "both", paper_year = null, full_paper = false }) {
     const n = Number(question_count);
-    if (!Number.isInteger(n) || n < 1 || n > 65) {
-      throw new Error("Please choose a whole number of questions between 1 and 65.");
+    const maxCap = maxCountForComponent(component);
+    if (!Number.isInteger(n) || n < 1 || n > maxCap) {
+      throw new Error(`Please choose a whole number of questions between 1 and ${maxCap}.`);
     }
-    const modeKey = component === "numeracy" ? numeracy_mode || "both" : "both";
+    const isNum = component === "numeracy" || component === "naplan_numeracy";
+    const modeKey = isNum ? numeracy_mode || "both" : "both";
     const bank = await getMergedBank();
-    let groups = buildEligibleGroups(bank.questions, component, modeKey, source_id);
+    let groups = buildEligibleGroups(bank.questions, component, modeKey, source_id, paper_year);
     const totalAvail = groups.reduce((acc, g) => acc + g.length, 0);
 
-    const compLabel = component === "literacy" ? "Literacy" : "Numeracy";
-    const modeDesc =
-      component === "literacy"
-        ? compLabel
-        : modeKey === "calculator_only"
-          ? "calculator-only Numeracy"
-          : modeKey === "non_calculator_only"
-            ? "non-calculator Numeracy"
-            : "Numeracy";
-
     if (totalAvail === 0) {
-      throw new Error(`No verified ${modeDesc} questions are currently available.`);
+      throw new Error(`No verified ${getComponentDisplayName(component)} questions are currently available.`);
     }
     if (n > totalAvail) {
-      throw new Error(`Only ${totalAvail} verified ${modeDesc} questions are currently available. Choose up to ${totalAvail} questions.`);
+      throw new Error(`Only ${totalAvail} verified questions are currently available. Choose up to ${totalAvail} questions.`);
     }
 
     let orderedGroups;
-    if (source_id) {
+    if (source_id || full_paper) {
       orderedGroups = groups;
     } else {
       const attemptedSet = new Set();
@@ -420,14 +434,14 @@ export const api = {
         orderedGroups = shuffleInPlace([...groups]);
       }
 
-      if (component === "numeracy" && modeKey === "both") {
+      if (isNum && modeKey === "both") {
         const calcG = orderedGroups.filter((g) => g.every((q) => q.calculator_allowed === true));
         const nonCalcG = orderedGroups.filter((g) => g.every((q) => q.calculator_allowed === false));
         const mixedG = orderedGroups.filter((g) => !calcG.includes(g) && !nonCalcG.includes(g));
         const interleaved = [];
         let ci = 0, ni = 0, mi = 0;
         while (ci < calcG.length || ni < nonCalcG.length || mi < mixedG.length) {
-          for (let k = 0; k < 3 && ci < calcG.length; k++) interleaved.push(calcG[ci++]);
+          for (let k = 0; k < 2 && ci < calcG.length; k++) interleaved.push(calcG[ci++]);
           if (ni < nonCalcG.length) interleaved.push(nonCalcG[ni++]);
           if (mi < mixedG.length) interleaved.push(mixedG[mi++]);
         }
@@ -444,18 +458,21 @@ export const api = {
     }
 
     const selectedRows = [];
-    for (const gi of source_id ? [...chosen].sort((a, b) => a - b) : chosen) {
+    for (const gi of source_id || full_paper ? [...chosen].sort((a, b) => a - b) : chosen) {
       selectedRows.push(...orderedGroups[gi]);
     }
 
-    const durationSeconds = calculateDurationSeconds(selectedRows.length);
+    const durationSeconds = calculateDurationSeconds(selectedRows.length, component);
     const nowSec = Math.floor(Date.now() / 1000);
     const id = `att_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const assessment = String(component).startsWith("naplan_") ? "naplan" : "lantite";
     const att = {
       id,
+      assessment,
       component,
-      mode: selectedRows.length === 65 ? "full" : source_id ? "paper" : "custom",
+      mode: full_paper || (assessment === "lantite" && selectedRows.length === 65) ? "full" : source_id ? "paper" : "custom",
       numeracy_mode: modeKey,
+      paper_year: paper_year ? Number(paper_year) : null,
       source_id,
       question_ids: selectedRows.map((q) => q.id),
       question_count: selectedRows.length,
@@ -506,7 +523,7 @@ export const api = {
           input_config: q.input_config || {},
           images: q.images || [],
           calculator_allowed:
-            q.component === "numeracy" && att.numeracy_mode !== "non_calculator_only" && q.calculator_allowed === true,
+            (q.component === "numeracy" || q.component === "naplan_numeracy") && att.numeracy_mode !== "non_calculator_only" && q.calculator_allowed === true,
           passage: q.passage_id ? bank.passages[q.passage_id] || null : null,
         };
       })
@@ -631,6 +648,7 @@ export const api = {
     const byPassage = new Map();
     for (const q of bank.questions) {
       if (!q.passage_id) continue;
+      if (params.assessment && (q.assessment || "lantite") !== params.assessment) continue;
       if (params.component && q.component !== params.component) continue;
       if (!byPassage.has(q.passage_id)) byPassage.set(q.passage_id, []);
       byPassage.get(q.passage_id).push(q);
@@ -677,6 +695,7 @@ export const api = {
         explanation: sol.explanation || "",
       };
     });
+    if (params.assessment) list = list.filter((q) => (q.assessment || "lantite") === params.assessment);
     if (params.component) list = list.filter((q) => q.component === params.component);
     if (params.status) list = list.filter((q) => q.verification_status === params.status);
     if (params.source_id) list = list.filter((q) => q.source_id === params.source_id);
@@ -787,8 +806,22 @@ export const api = {
   },
 };
 
-export function calculateDurationSeconds(questionCount) {
+export function calculateDurationSeconds(questionCount, component = "literacy") {
+  if (component === "naplan_reading") return Math.round((questionCount * 3900) / 50);
+  if (component === "naplan_language") return Math.round((questionCount * 2700) / 58);
+  if (component === "naplan_numeracy") return Math.round((questionCount * 2400) / 32);
   return Math.round((questionCount * 7200) / 65);
+}
+
+export function getComponentDisplayName(component) {
+  const map = {
+    literacy: "Literacy",
+    numeracy: "Numeracy",
+    naplan_numeracy: "NAPLAN Numeracy",
+    naplan_reading: "NAPLAN Reading",
+    naplan_language: "NAPLAN Language Conventions",
+  };
+  return map[component] || component;
 }
 
 export function formatDurationPreview(seconds) {

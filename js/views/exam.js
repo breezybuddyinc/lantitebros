@@ -7,7 +7,7 @@
  * - Calculator automatically closes when navigating to another question (and cannot be opened on non-calc questions).
  * - Timer counts down from authoritative deadline, survives page refresh, never pauses, and auto-submits at 00:00.
  */
-import { api, escapeHtml, formatTimerClock } from "../api.js";
+import { api, escapeHtml, formatTimerClock, getComponentDisplayName } from "../api.js";
 import { renderMathInHtml, renderRichText } from "../math_render.js";
 import { AcerCalculator } from "./calculator.js";
 
@@ -49,7 +49,7 @@ export async function renderExam(container, attemptId, navigate) {
   const attempt = data.attempt;
   const questions = data.questions;
   const responses = data.responses || {};
-  const compLabel = attempt.component === "literacy" ? "Literacy Practice" : "Numeracy Practice";
+  const compLabel = `${getComponentDisplayName(attempt.component)} Practice`;
 
   // Synchronise client clock offset against server_now so timer stays accurate across refreshes
   const clockOffsetMs = attempt.server_now * 1000 - Date.now();
@@ -285,6 +285,8 @@ export async function renderExam(container, attemptId, navigate) {
             value="${escapeHtml(curAns ?? "")}"
             placeholder="${escapeHtml(cfg.placeholder || "Type your answer")}"
             autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
             spellcheck="false"
           />
           ${cfg.suffix ? `<span class="numeric-affix">${escapeHtml(cfg.suffix)}</span>` : ""}
@@ -304,7 +306,7 @@ export async function renderExam(container, attemptId, navigate) {
         ((q.passage.body_text && q.passage.body_text.trim()) || (q.passage.images && q.passage.images.length > 0))
     );
     const calcAllowed =
-      attempt.component === "numeracy" &&
+      (attempt.component === "numeracy" || attempt.component === "naplan_numeracy") &&
       attempt.numeracy_mode !== "non_calculator_only" &&
       q.calculator_allowed === true;
     const remSec = getRemainingSeconds();

@@ -1,5 +1,5 @@
 /** Practice Results page (shown only after submission or timer expiration). */
-import { api, escapeHtml, formatTimeUsed } from "../api.js";
+import { api, escapeHtml, formatTimeUsed, getComponentDisplayName } from "../api.js";
 
 export async function renderResults(container, attemptId) {
   container.innerHTML = `<div class="page-wrap narrow"><p>Loading results...</p></div>`;
@@ -19,7 +19,16 @@ export async function renderResults(container, attemptId) {
   }
 
   const att = data.attempt;
-  const compLabel = att.component === "literacy" ? "Literacy" : "Numeracy";
+  const compLabel = getComponentDisplayName(att.component);
+  const isNaplan = String(att.component || "").startsWith("naplan_");
+  const retryRoute =
+    att.component === "naplan_numeracy"
+      ? "#/naplan/setup/numeracy"
+      : att.component === "naplan_reading"
+        ? "#/naplan/setup/reading"
+        : att.component === "naplan_language"
+          ? "#/naplan/setup/language-conventions"
+          : `#/setup/${encodeURIComponent(att.component)}`;
   const band = att.band_estimate || {};
   const subdomains = att.subdomain_breakdown || {};
   const sdEntries = Object.entries(subdomains);
@@ -94,8 +103,8 @@ export async function renderResults(container, attemptId) {
 
       <div class="action-row">
         <a href="#/review/${encodeURIComponent(att.id)}" class="btn btn-primary">Review Answers</a>
-        <a href="#/setup/${encodeURIComponent(att.component)}" class="btn btn-navy">Try Another Test</a>
-        <a href="#/" class="btn btn-secondary">Back to Dashboard</a>
+        <a href="${retryRoute}" class="btn btn-navy">Try Another Test</a>
+        <a href="${isNaplan ? "#/naplan" : "#/"}" class="btn btn-secondary">${isNaplan ? "Back to NAPLAN" : "Back to Dashboard"}</a>
       </div>
     </div>
   `;

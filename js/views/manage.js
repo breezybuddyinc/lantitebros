@@ -6,6 +6,7 @@ export async function renderManage(container) {
   let summary = null;
   let questions = [];
   let groups = [];
+  let assessmentView = "lantite"; // 'lantite' | 'naplan'
   let activeTab = "groups";
   let filterComp = "";
   let filterStatus = "";
@@ -16,10 +17,12 @@ export async function renderManage(container) {
     const [s, q, g] = await Promise.all([
       api.getBankSummary(),
       api.listManageQuestions({
+        assessment: assessmentView,
         ...(filterComp ? { component: filterComp } : {}),
         ...(filterStatus ? { status: filterStatus } : {}),
       }),
       api.listManageGroups({
+        assessment: assessmentView,
         ...(filterComp ? { component: filterComp } : {}),
       }),
     ]);
@@ -38,12 +41,24 @@ export async function renderManage(container) {
 
     const lit = summary ? summary.counts.literacy : { verified: 0, flagged: 0, total: 0 };
     const num = summary ? summary.counts.numeracy : { verified: 0, flagged: 0, total: 0, calc_allowed: 0, calc_disallowed: 0 };
-    const sources = summary ? summary.sources : [];
+    const napNum = (summary && summary.counts.naplan_numeracy) || { verified: 0, flagged: 0, total: 0 };
+    const napRead = (summary && summary.counts.naplan_reading) || { verified: 0, flagged: 0, total: 0 };
+    const napLang = (summary && summary.counts.naplan_language) || { verified: 0, flagged: 0, total: 0 };
+    const sources = (summary ? summary.sources : []).filter((s) => (s.assessment || "lantite") === assessmentView);
 
     container.innerHTML = `
       <div class="page-wrap">
-        <h1>Question Bank &amp; PDF Import</h1>
-        <p class="page-subtitle">Import authorised LANTITE past papers, verify extracted questions and calculator permissions, and manage imported sources.</p>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div>
+            <h1>Question Bank &amp; Verification</h1>
+            <p class="page-subtitle" style="margin-bottom:0;">Inspect verified LANTITE and NAPLAN Year 9 questions, Reading Magazine groups, and import new PDFs.</p>
+          </div>
+          <div class="filter-bar" style="margin:0;">
+            <button type="button" class="filter-btn ${assessmentView === "lantite" ? "active" : ""}" data-assess="lantite">LANTITE (${lit.verified + num.verified})</button>
+            <button type="button" class="filter-btn ${assessmentView === "naplan" ? "active" : ""}" data-assess="naplan">NAPLAN Year 9 (${napNum.verified + napRead.verified + napLang.verified})</button>
+          </div>
+        </div>
+        <div style="height:18px;"></div>
 
         ${message ? `<div class="alert alert-success">${escapeHtml(message)}</div>` : ""}
         ${errorMsg ? `<div class="alert alert-error">${escapeHtml(errorMsg)}</div>` : ""}
@@ -159,9 +174,19 @@ export async function renderManage(container) {
 
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
             <select id="flt-comp" class="select-field">
-              <option value="">All components</option>
-              <option value="literacy" ${filterComp === "literacy" ? "selected" : ""}>Literacy</option>
-              <option value="numeracy" ${filterComp === "numeracy" ? "selected" : ""}>Numeracy</option>
+              <option value="">All sections</option>
+              ${
+                assessmentView === "naplan"
+                  ? `
+                    <option value="naplan_numeracy" ${filterComp === "naplan_numeracy" ? "selected" : ""}>NAPLAN Numeracy</option>
+                    <option value="naplan_reading" ${filterComp === "naplan_reading" ? "selected" : ""}>NAPLAN Reading</option>
+                    <option value="naplan_language" ${filterComp === "naplan_language" ? "selected" : ""}>NAPLAN Language Conventions</option>
+                  `
+                  : `
+                    <option value="literacy" ${filterComp === "literacy" ? "selected" : ""}>Literacy</option>
+                    <option value="numeracy" ${filterComp === "numeracy" ? "selected" : ""}>Numeracy</option>
+                  `
+              }
             </select>
             ${
               activeTab === "questions"
@@ -298,7 +323,14 @@ export async function renderManage(container) {
       });
     });
 
-    // Wire tabs & filters
+    // Wire assessment switch, tabs & filters
+    container.querySelectorAll("[data-assess]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        assessmentView = btn.dataset.assess;
+        filterComp = "";
+        render();
+      });
+    });
     container.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         activeTab = btn.dataset.tab;

@@ -272,6 +272,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   margin-top: 24px;
 }
 
+.component-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 24px;
+}
+
 .card {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -1062,6 +1069,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 /* Responsive */
 @media (max-width: 780px) {
   .component-grid,
+  .component-grid-3,
   .dashboard-secondary,
   .setup-summary,
   .results-grid,

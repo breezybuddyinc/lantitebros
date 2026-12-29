@@ -4,6 +4,8 @@ import { renderDashboard } from "./views/dashboard.js";
 import { renderExam } from "./views/exam.js";
 import { renderHistory } from "./views/history.js";
 import { renderManage } from "./views/manage.js";
+import { renderNaplanDashboard } from "./views/naplan_dashboard.js";
+import { renderNaplanSetup } from "./views/naplan_setup.js";
 import { renderResources } from "./views/resources.js";
 import { renderResults } from "./views/results.js";
 import { renderReview } from "./views/review.js";
@@ -49,6 +51,12 @@ async function handleRoute() {
   } else if (parts[0] === "setup" && (parts[1] === "literacy" || parts[1] === "numeracy")) {
     updateActiveNav(parts[1]);
     await renderSetup(appEl, parts[1], navigate);
+  } else if (parts[0] === "naplan" && parts[1] === "setup" && parts[2]) {
+    updateActiveNav("naplan");
+    await renderNaplanSetup(appEl, parts[2], navigate);
+  } else if (parts[0] === "naplan") {
+    updateActiveNav("naplan");
+    await renderNaplanDashboard(appEl);
   } else if (parts[0] === "exam" && parts[1]) {
     updateActiveNav("");
     activeCleanup = await renderExam(appEl, decodeURIComponent(parts[1]), navigate);
