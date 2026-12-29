@@ -217,7 +217,7 @@ export async function renderNaplanSetup(container, sectionSlug, navigate) {
             }
             <div class="summary-item">
               <span class="summary-label">Questions</span>
-              <span class="summary-value">${validCount ? selectedCount : "—"}</span>
+              <span class="summary-value" id="nap-count-preview">${validCount ? selectedCount : "—"}</span>
             </div>
             <div class="summary-item">
               <span class="summary-label">Time</span>
@@ -282,6 +282,8 @@ export async function renderNaplanSetup(container, sectionSlug, navigate) {
         }
         selectedCount = parsed;
         errorMsg = "";
+        const cntEl = container.querySelector("#nap-count-preview");
+        if (cntEl) cntEl.textContent = String(selectedCount);
         container.querySelector("#nap-timer-preview").textContent = formatDurationPreview(calculateDurationSeconds(selectedCount, comp));
         container.querySelector("#nap-start-btn").disabled = false;
         container.querySelectorAll("[data-preset]").forEach((b) => {

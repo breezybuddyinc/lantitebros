@@ -1,5 +1,5 @@
 /** Question Bank Management & PDF Import interface. */
-import { api, escapeHtml } from "../api.js";
+import { api, escapeHtml, getComponentDisplayName } from "../api.js";
 import { renderRichText } from "../math_render.js";
 
 export async function renderManage(container) {
@@ -64,21 +64,43 @@ export async function renderManage(container) {
         ${errorMsg ? `<div class="alert alert-error">${escapeHtml(errorMsg)}</div>` : ""}
 
         <div class="results-grid" style="margin-bottom:20px;">
-          <div class="stat-box">
-            <div class="stat-label">Verified Literacy Questions</div>
-            <div class="stat-value">${lit.verified}</div>
-            <div style="font-size:12px; color:var(--muted);">${lit.flagged} flagged for review</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Verified Numeracy Questions</div>
-            <div class="stat-value">${num.verified}</div>
-            <div style="font-size:12px; color:var(--muted);">${num.calc_allowed} calculator · ${num.calc_disallowed} non-calculator</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Verified Shared Groups</div>
-            <div class="stat-value">${groups.filter((g) => g.verification_status === "verified").length}</div>
-            <div style="font-size:12px; color:var(--muted);">${sources.length} imported PDFs · 0 broken tests published</div>
-          </div>
+          ${
+            assessmentView === "naplan"
+              ? `
+                <div class="stat-box">
+                  <div class="stat-label">NAPLAN Numeracy</div>
+                  <div class="stat-value">${napNum.verified}</div>
+                  <div style="font-size:12px; color:var(--muted);">2014–2016 (Calc &amp; Non-Calc)</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">NAPLAN Reading</div>
+                  <div class="stat-value">${napRead.verified}</div>
+                  <div style="font-size:12px; color:var(--muted);">24 Reading Magazine groups</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Language Conventions</div>
+                  <div class="stat-value">${napLang.verified}</div>
+                  <div style="font-size:12px; color:var(--muted);">Spelling, grammar &amp; punctuation</div>
+                </div>
+              `
+              : `
+                <div class="stat-box">
+                  <div class="stat-label">Verified Literacy Questions</div>
+                  <div class="stat-value">${lit.verified}</div>
+                  <div style="font-size:12px; color:var(--muted);">${lit.flagged} flagged for review</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Verified Numeracy Questions</div>
+                  <div class="stat-value">${num.verified}</div>
+                  <div style="font-size:12px; color:var(--muted);">${num.calc_allowed} calculator · ${num.calc_disallowed} non-calculator</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Verified Shared Groups</div>
+                  <div class="stat-value">${groups.filter((g) => g.verification_status === "verified").length}</div>
+                  <div style="font-size:12px; color:var(--muted);">${sources.length} imported PDFs · 0 broken tests published</div>
+                </div>
+              `
+          }
         </div>
 
         <section style="margin-bottom: 24px;">
@@ -148,7 +170,7 @@ export async function renderManage(container) {
                   (s) => `
                   <tr>
                     <td><strong>${escapeHtml(s.source_name)}</strong></td>
-                    <td>${s.component === "literacy" ? "Literacy" : "Numeracy"}</td>
+                    <td>${escapeHtml(getComponentDisplayName(s.component))}</td>
                     <td>${s.paper_year || "—"}</td>
                     <td>${s.verified_count}</td>
                     <td>${s.total_count}</td>
